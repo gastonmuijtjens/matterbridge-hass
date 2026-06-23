@@ -473,6 +473,19 @@ describe('HassPlatform', () => {
     );
     expect(callServiceSpy).toHaveBeenCalledWith('cover', 'close_cover', 'cover.cover_cover_4');
 
+    jest.clearAllMocks();
+    haPlatform.ha.hassStates.set('cover.cover_cover_4', {
+      entity_id: 'cover.cover_cover_4',
+      state: 'open',
+      attributes: { current_tilt_position: 40, supported_features: 240 },
+    } as HassState);
+    await haPlatform.commandHandler(
+      { endpoint: child4, request: { liftPercent100thsValue: 3000 }, cluster: 'windowCovering', attributes: {} },
+      'cover.cover_cover_4',
+      'goToLiftPercentage',
+    );
+    expect(callServiceSpy).toHaveBeenCalledWith('cover', 'set_cover_tilt_position', 'cover.cover_cover_4', { tilt_position: 70 });
+
     callServiceSpy.mockClear();
     await haPlatform.commandHandler({ endpoint: child2, request: {}, cluster: 'onOff', attributes: {} }, 'switch.switch_switch_2', 'unknown');
     expect(loggerLogSpy).toHaveBeenCalledWith(

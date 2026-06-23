@@ -30,7 +30,7 @@ import { LevelControl } from 'matterbridge/matter/clusters';
 import { ClusterId, getClusterNameById } from 'matterbridge/matter/types';
 import { isValidArray, isValidBoolean, isValidNumber, isValidString } from 'matterbridge/utils';
 
-import { getFeatureNames, hassCommandConverter, hassDomainConverter, hassSubscribeConverter, kelvinToMireds, roundTo, temp } from './converters.js';
+import { getFeatureNames, hassCommandConverter, hassDomainConverter, hassSubscribeConverter, hasCoverTiltSupport, kelvinToMireds, roundTo, temp } from './converters.js';
 import { entityHasLabel, getDomain, getEntityName } from './helpers.js';
 import {
   ClimateEntityFeature,
@@ -282,6 +282,7 @@ export function addControlEntity(
 
   // Add command handlers
   for (const hassCommand of hassCommandConverter.filter((c) => c.domain === domain)) {
+    if (domain === 'cover' && hassCommand.command === 'goToTiltPercentage' && !hasCoverTiltSupport(state)) continue;
     platform.log.debug(`- command: ${CYAN}${hassCommand.command}${db}`);
     mutableDevice.addCommandHandler(entity.entity_id, hassCommand.command, (data, endpointName, command) => {
       void commandHandler(data as any, endpointName, command).catch(/* istanbul ignore next */ () => {});

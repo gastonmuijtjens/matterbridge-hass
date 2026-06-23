@@ -92,6 +92,9 @@ import { isValidArray, isValidBoolean, isValidNumber, isValidString } from 'matt
 
 import { ColorMode, HassState, HomeAssistant, HVACMode, UnitOfTemperature } from './homeAssistant.js';
 
+const coverLiftFeatureMask = 0x0f;
+const coverTiltFeatureMask = 0xf0;
+
 /**
  * Returns the names of enabled bit-flag features for any numeric enum.
  *
@@ -109,6 +112,36 @@ export function getFeatureNames<T extends Record<string, number | string>>(featu
   return Object.entries(featureEnum)
     .filter(([_, value]) => typeof value === 'number' && (supported_features & (value as number)) !== 0)
     .map(([key]) => key);
+}
+
+/**
+ * Returns whether a Home Assistant cover state supports lift control.
+ *
+ * Edge cases:
+ *  - Missing attributes return `false`
+ *  - `current_position` takes precedence when present as a numeric attribute
+ *
+ * @param {HassState | undefined} state - The Home Assistant cover state to inspect.
+ * @returns {boolean} `true` when the cover exposes lift support.
+ */
+export function hasCoverLiftSupport(state: HassState | undefined): boolean {
+  if (!state) return false;
+  return isValidNumber(state.attributes?.['current_position'], 0, 100) || ((state.attributes?.['supported_features'] ?? 0) & coverLiftFeatureMask) !== 0;
+}
+
+/**
+ * Returns whether a Home Assistant cover state supports tilt control.
+ *
+ * Edge cases:
+ *  - Missing attributes return `false`
+ *  - `current_tilt_position` takes precedence when present as a numeric attribute
+ *
+ * @param {HassState | undefined} state - The Home Assistant cover state to inspect.
+ * @returns {boolean} `true` when the cover exposes tilt support.
+ */
+export function hasCoverTiltSupport(state: HassState | undefined): boolean {
+  if (!state) return false;
+  return isValidNumber(state.attributes?.['current_tilt_position'], 0, 100) || ((state.attributes?.['supported_features'] ?? 0) & coverTiltFeatureMask) !== 0;
 }
 
 /**
@@ -426,6 +459,8 @@ export const hassUpdateAttributeConverter: { domain: string; with: string; clust
     // Matter WindowCovering: 0 = open 10000 = closed
     { domain: 'cover', with: 'current_position', clusterId: WindowCovering.id, attribute: 'currentPositionLiftPercent100ths', converter: (value: number) => (isValidNumber(value, 0, 100) ? Math.round(10000 - value * 100) : null) },
     { domain: 'cover', with: 'current_position', clusterId: WindowCovering.id, attribute: 'targetPositionLiftPercent100ths', converter: (value: number) => (isValidNumber(value, 0, 100) ? Math.round(10000 - value * 100) : null) },
+    { domain: 'cover', with: 'current_tilt_position', clusterId: WindowCovering.id, attribute: 'currentPositionTiltPercent100ths', converter: (value: number) => (isValidNumber(value, 0, 100) ? Math.round(10000 - value * 100) : null) },
+    { domain: 'cover', with: 'current_tilt_position', clusterId: WindowCovering.id, attribute: 'targetPositionTiltPercent100ths', converter: (value: number) => (isValidNumber(value, 0, 100) ? Math.round(10000 - value * 100) : null) },
 
     { domain: 'climate', with: 'temperature',         clusterId: Thermostat.id, attribute: 'occupiedHeatingSetpoint', converter: (value: number, state: HassState) => (isValidNumber(value) && (state.state === HVACMode.HEAT || (state.state === HVACMode.AUTO && state.attributes?.hvac_modes?.includes(HVACMode.HEAT))) ? Math.round(temp(value, HomeAssistant.hassConfig?.unit_system?.temperature) * 100) : null) },
     { domain: 'climate', with: 'temperature',         clusterId: Thermostat.id, attribute: 'occupiedCoolingSetpoint', converter: (value: number, state: HassState) => (isValidNumber(value) && (state.state === HVACMode.COOL || (state.state === HVACMode.AUTO && state.attributes?.hvac_modes?.includes(HVACMode.COOL))) ? Math.round(temp(value, HomeAssistant.hassConfig?.unit_system?.temperature) * 100) : null) },
@@ -555,6 +590,7 @@ export const hassCommandConverter: { command: CommandHandlers; domain: string; s
     { command: 'downOrClose',             domain: 'cover', service: 'close_cover' },
     { command: 'stopMotion',              domain: 'cover', service: 'stop_cover' },
     { command: 'goToLiftPercentage',      domain: 'cover', service: 'set_cover_position', converter: (request) => { return { position: Math.round(100 - request.liftPercent100thsValue / 100) } } },
+    { command: 'goToTiltPercentage',      domain: 'cover', service: 'set_cover_tilt_position', converter: (request) => { return { tilt_position: Math.round(100 - request.tiltPercent100thsValue / 100) } } },
 
     { command: 'open',                    domain: 'valve', service: 'set_valve_position', converter: (request) => { return { position: Math.round(request.targetLevel) } } },
     { command: 'close',                   domain: 'valve', service: 'close_valve' },

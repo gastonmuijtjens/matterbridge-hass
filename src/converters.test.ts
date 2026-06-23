@@ -17,6 +17,8 @@ import {
   hassSubscribeConverter,
   hassUpdateAttributeConverter,
   hassUpdateStateConverter,
+  hasCoverLiftSupport,
+  hasCoverTiltSupport,
   kelvinToMireds,
   miredsToKelvin,
   roundTo,
@@ -67,6 +69,16 @@ describe('HassPlatform converters', () => {
     expect(clamp(32, 30, 40)).toBe(32);
     expect(clamp(25, 30, 40)).toBe(30);
     expect(clamp(45, 30, 40)).toBe(40);
+  });
+
+  it('should detect cover lift and tilt support from attributes or feature flags', () => {
+    expect(hasCoverLiftSupport({ attributes: { current_position: 50 } } as HassState)).toBe(true);
+    expect(hasCoverLiftSupport({ attributes: { supported_features: 15 } } as HassState)).toBe(true);
+    expect(hasCoverLiftSupport({ attributes: { supported_features: 240 } } as HassState)).toBe(false);
+
+    expect(hasCoverTiltSupport({ attributes: { current_tilt_position: 50 } } as HassState)).toBe(true);
+    expect(hasCoverTiltSupport({ attributes: { supported_features: 240 } } as HassState)).toBe(true);
+    expect(hasCoverTiltSupport({ attributes: { supported_features: 15 } } as HassState)).toBe(false);
   });
 
   it('should convert Fahrenheit to Celsius', () => {
@@ -190,6 +202,11 @@ describe('HassPlatform converters', () => {
         converter.converter('wrong', {} as HassState);
       }
       if (converter.domain === 'cover' && converter.with === 'current_position') {
+        expect(converter.converter(0, {} as HassState)).toBe(10000);
+        expect(converter.converter(100, {} as HassState)).toBe(0);
+        expect(converter.converter(-1, {} as HassState)).toBe(null);
+      }
+      if (converter.domain === 'cover' && converter.with === 'current_tilt_position') {
         expect(converter.converter(0, {} as HassState)).toBe(10000);
         expect(converter.converter(100, {} as HassState)).toBe(0);
         expect(converter.converter(-1, {} as HassState)).toBe(null);
@@ -327,6 +344,15 @@ describe('HassPlatform converters', () => {
       }
       if (converter.converter && converter.domain === 'cover' && converter.service === 'set_cover_position') {
         expect(converter.converter({ liftPercent100thsValue: 0 }, {}, undefined)).toEqual({ position: 100 });
+      }
+      if (converter.converter && converter.domain === 'cover' && converter.service === 'set_cover_tilt_position') {
+        expect(converter.converter({ tiltPercent100thsValue: 10000 }, {}, undefined)).toEqual({ tilt_position: 0 });
+      }
+      if (converter.converter && converter.domain === 'cover' && converter.service === 'set_cover_tilt_position') {
+        expect(converter.converter({ tiltPercent100thsValue: 3000 }, {}, undefined)).toEqual({ tilt_position: 70 });
+      }
+      if (converter.converter && converter.domain === 'cover' && converter.service === 'set_cover_tilt_position') {
+        expect(converter.converter({ tiltPercent100thsValue: 0 }, {}, undefined)).toEqual({ tilt_position: 100 });
       }
       if (converter.converter && converter.domain === 'valve' && converter.service === 'set_valve_position') {
         expect(converter.converter({ targetLevel: 100 }, {}, undefined)).toEqual({ position: 100 });

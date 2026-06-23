@@ -45,6 +45,8 @@ import {
   hassDomainSensorsConverter,
   hassUpdateAttributeConverter,
   hassUpdateStateConverter,
+  hasCoverLiftSupport,
+  hasCoverTiltSupport,
   miredsToKelvin,
 } from './converters.js';
 import { addEventEntity } from './event.entity.js';
@@ -1041,6 +1043,10 @@ export class HomeAssistantPlatform extends MatterbridgeDynamicPlatform {
     const hassCommand = hassCommandConverter.find((cvt) => cvt.command === command && cvt.domain === domain);
     if (hassCommand) {
       if (domain === 'cover') {
+        if (command === 'goToLiftPercentage' && !hasCoverLiftSupport(state) && hasCoverTiltSupport(state)) {
+          await this.ha.callService('cover', 'set_cover_tilt_position', entityId, { tilt_position: Math.round(100 - data.request.liftPercent100thsValue / 100) });
+          return;
+        }
         // Special handling for cover goToLiftPercentage command. When goToLiftPercentage is called with 0, we may call the open service and when called with 10000 we may call the close service.
         // This allows to support also covers not supporting the set_cover_position service.
         // istanbul ignore else cause we modify only the goToLiftPercentage command for covers

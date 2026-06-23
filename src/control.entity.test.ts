@@ -241,6 +241,16 @@ describe('addControlEntity', () => {
     expect(md.addDeviceTypes).toHaveBeenCalledWith(e.entity_id, coverDevice);
   });
 
+  it('adds goToTiltPercentage only for tilt-capable covers', () => {
+    let [md, e, s] = make('cover', 'tilt', { current_tilt_position: 55, supported_features: 240 });
+    addControlEntity(mockPlatform, md, e as any, s as any, commandHandler, subscribeHandler as any);
+    expect(md.addCommandHandler).toHaveBeenCalledWith(e.entity_id, 'goToTiltPercentage', expect.any(Function));
+
+    [md, e, s] = make('cover', 'liftonly', { current_position: 55, supported_features: 15 });
+    addControlEntity(mockPlatform, md, e as any, s as any, commandHandler, subscribeHandler as any);
+    expect(md.addCommandHandler).not.toHaveBeenCalledWith(e.entity_id, 'goToTiltPercentage', expect.any(Function));
+  });
+
   it('thermostat base & fan base device types', () => {
     const [md1, e1, s1] = make('climate', 'base', { hvac_modes: ['heat'] });
     addControlEntity(mockPlatform, md1, e1 as any, s1 as any, commandHandler, subscribeHandler as any);
